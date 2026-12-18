@@ -1660,14 +1660,31 @@ function drawTower(t){
     ctx.strokeStyle='rgba(236,95,146,.4)';ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(t.x,t.y,st.range*(0.92+Math.sin(S.time*2.4)*0.03),0,6.29);ctx.stroke();
   }
-  if(t.type==='electric'&&t.cd>0){
-    /* charge glow */
-    var p=1-Math.max(0,t.cd)/TOWERS.electric.rate;
-    ctx.fillStyle='rgba(186,104,200,'+(0.12+p*0.3)+')';
-    ctx.beginPath();ctx.arc(t.x,t.y-32,7+p*13,0,6.29);ctx.fill();
-  }
   /* no platform: the duck stands directly on the grass (soft shadow only) */
   drawDuck(ctx,t.x,t.y-3,28,t.type,t.flash||0,1);
+  if(t.type==='electric'&&S.state==='fight'&&t.cd>0.12){
+    /* Charging after a shot: small lightning sparks orbit the hat tip,
+       more of them as the next bolt nears. An idle, fully-charged duck
+       (cd pinned near 0 while waiting for a target) shows nothing, so
+       there is no lingering purple blob and nothing that looks like a
+       no-placement zone. */
+    var p=1-Math.max(0,t.cd)/TOWERS.electric.rate;
+    var sparks=2+Math.floor(p*4),orbit=15+p*7;
+    for(var si=0;si<sparks;si++){
+      var ang=S.time*2.4+si*(6.29/sparks);
+      var sx=t.x+4+Math.cos(ang)*orbit,sy=t.y-40+Math.sin(ang)*orbit*0.55;
+      var flick=0.55+0.45*Math.sin(S.time*14+si*2.1);
+      var ss=(0.75+p*0.55)*flick;
+      ctx.save();ctx.translate(sx,sy);ctx.rotate(Math.sin(ang)*0.5);ctx.scale(ss,ss);
+      ctx.globalAlpha=0.45+p*0.55;
+      ctx.fillStyle='#ffd54f';ctx.strokeStyle='rgba(126,87,194,.9)';ctx.lineWidth=1.1;ctx.lineJoin='round';
+      ctx.beginPath();
+      ctx.moveTo(1.5,-6);ctx.lineTo(-2.5,0.5);ctx.lineTo(-0.2,0.5);ctx.lineTo(-1.5,6);
+      ctx.lineTo(2.8,-1);ctx.lineTo(0.4,-1);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha=S.moving===t?0.45:1;
+  }
   if(t.level>1){
     ctx.font='bold 13px sans-serif';ctx.textAlign='center';
     ctx.fillStyle='rgba(0,0,0,.55)';rr(t.x-17,t.y+25,34,17,8);ctx.fill();
@@ -1742,9 +1759,11 @@ function canPlace(x,y,ignore){
   if(distToPaths(x,y)<26)return false;
   if(inPond(x,y,6))return false;
   for(var i=0;i<TREES.length;i++)if(Math.hypot(x-TREES[i][0],y-TREES[i][1])<27)return false;
+  /* Only the tower body blocks placement (~15px radius per duck).
+     Attack range, auras and charge effects never block building. */
   for(var j=0;j<S.towers.length;j++){
     if(S.towers[j]===ignore)continue;
-    if(Math.hypot(x-S.towers[j].x,y-S.towers[j].y)<34)return false;
+    if(Math.hypot(x-S.towers[j].x,y-S.towers[j].y)<30)return false;
   }
   return true;
 }
